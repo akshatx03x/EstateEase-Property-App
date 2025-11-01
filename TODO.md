@@ -1,0 +1,2 @@
+- [x] Add handleOAuthCallback function to lib/appwrite.ts
+- [x] Add redirect logic to app/(roots)/sign-in.tsx to navigate to homepage when logged in

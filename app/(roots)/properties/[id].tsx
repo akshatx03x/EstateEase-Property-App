@@ -3,10 +3,10 @@ import React from 'react'
 import { useLocalSearchParams } from 'expo-router'
 
 const Property = () => {
-    const { id } = useLocalSearchParams<{ id: string }>()
+    const {id} = useLocalSearchParams();
   return (
     <View>
-      <Text>Property</Text>
+      <Text>Property{id}</Text>
     </View>
   )
 }
