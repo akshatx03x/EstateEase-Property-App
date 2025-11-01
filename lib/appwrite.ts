@@ -1,81 +1,210 @@
-import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
-import { Account, Avatars, Client, OAuthProvider } from 'react-native-appwrite';
-
-// Important: This completes the web browser session
-WebBrowser.maybeCompleteAuthSession();
+import * as Linking from "expo-linking";
+import { openAuthSessionAsync } from "expo-web-browser";
+import {
+  Account,
+  Avatars,
+  Client,
+  Databases,
+  OAuthProvider,
+  Query,
+  Storage
+} from "react-native-appwrite";
 
 export const config = {
-  platform: 'com.estateease', 
-  endpoint: process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT!,
-  projectId: process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID!,
+  platform: "com.jsm.restate",
+  endpoint: process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT,
+  projectId: process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID,
+  databaseId: process.env.EXPO_PUBLIC_APPWRITE_DATABASE_ID,
+  galleriesCollectionId:
+    process.env.EXPO_PUBLIC_APPWRITE_GALLERIES_COLLECTION_ID,
+  reviewsCollectionId: process.env.EXPO_PUBLIC_APPWRITE_REVIEWS_COLLECTION_ID,
+  agentsCollectionId: process.env.EXPO_PUBLIC_APPWRITE_AGENTS_COLLECTION_ID,
+  propertiesCollectionId:
+    process.env.EXPO_PUBLIC_APPWRITE_PROPERTIES_COLLECTION_ID,
+  bucketId: process.env.EXPO_PUBLIC_APPWRITE_BUCKET_ID,
 };
 
-export const client = new Client()
-  .setEndpoint(config.endpoint)
-  .setProject(config.projectId)
-  .setPlatform(config.platform);
+export const client = new Client();
+client
+  .setEndpoint(config.endpoint!)
+  .setProject(config.projectId!)
+  .setPlatform(config.platform!);
 
 export const avatar = new Avatars(client);
 export const account = new Account(client);
+export const databases = new Databases(client);
+export const storage = new Storage(client);
 
 export async function login() {
   try {
-    const redirectUri = Linking.createURL('oauth');
-    console.log('Redirect URI:', redirectUri);
+    const redirectUri = Linking.createURL("/");
 
-    // This creates the OAuth URL
     const response = await account.createOAuth2Token(
       OAuthProvider.Google,
-      redirectUri,
       redirectUri
     );
+    if (!response) throw new Error("Create OAuth2 token failed");
 
-    console.log('Opening browser for OAuth...');
-    
-    // Open the browser for authentication
-    const result = await WebBrowser.openAuthSessionAsync(
-      response?.toString() ?? '',
+    const browserResult = await openAuthSessionAsync(
+      response.toString(),
       redirectUri
     );
+    if (browserResult.type !== "success")
+      throw new Error("Create OAuth2 token failed");
 
-    console.log('Browser result:', result);
+    const url = new URL(browserResult.url);
+    const secret = url.searchParams.get("secret")?.toString();
+    const userId = url.searchParams.get("userId")?.toString();
+    if (!secret || !userId) throw new Error("Create OAuth2 token failed");
 
-    if (result.type === 'success') {
-      // The session is now created, return success
-      return true;
-    }
-    
-    return false;
+    const session = await account.createSession(userId, secret);
+    if (!session) throw new Error("Failed to create session");
+
+    return true;
   } catch (error) {
-    console.error('Login failed:', error);
+    console.error(error);
+    return false;
+  }
+}
+
+export async function logout() {
+  try {
+    const result = await account.deleteSession("current");
+    return result;
+  } catch (error) {
+    console.error(error);
     return false;
   }
 }
 
 export async function getCurrentUser() {
   try {
-    const user = await account.get();
-    if(user.$id){
-        const userAvatar = avatar.getInitials(user.name, 128, 128);
-        return {
-            ...user,
-            avatar: userAvatar.toString() 
-        };
+    const result = await account.get();
+    if (result.$id) {
+      const userAvatar = avatar.getInitials(result.name);
+
+      return {
+        ...result,
+        avatar: userAvatar.toString(),
+      };
     }
+
     return null;
   } catch (error) {
-    console.log('No active session found.');
+    console.log(error);
     return null;
   }
 }
 
-export async function logout() {
+export async function getLatestProperties() {
   try {
-    await account.deleteSession('current');
-    return true;
+    const result = await databases.listDocuments(
+      config.databaseId!,
+      config.propertiesCollectionId!,
+      [Query.orderDesc("$createdAt"), Query.limit(5)]
+    );
+
+    // Process images: convert file IDs to view URLs if needed
+    const processedDocuments = await Promise.all(
+      result.documents.map(async (doc) => {
+        if (doc.image && !doc.image.startsWith('http')) {
+          try {
+            const imageUrl = storage.getFileView(config.bucketId!, doc.image);
+            return { ...doc, image: imageUrl.toString() };
+          } catch (error) {
+            console.error('Error converting image ID to URL:', error);
+            return doc; // Fallback to original value
+          }
+        }
+        return doc;
+      })
+    );
+
+    return processedDocuments;
   } catch (error) {
-    console.error('Logout failed:', error);
-    return false;
+    console.error(error);
+    return [];
+  }
+}
+
+export async function getProperties({
+  filter,
+  query,
+  limit,
+}: {
+  filter: string;
+  query: string;
+  limit?: number;
+}) {
+  try {
+    const buildQuery = [Query.orderDesc("$createdAt")];
+
+    if (filter && filter !== "All")
+      buildQuery.push(Query.equal("type", filter));
+
+    if (query)
+      buildQuery.push(
+        Query.or([
+          Query.search("name", query),
+          Query.search("address", query),
+          Query.search("type", query),
+        ])
+      );
+
+    if (limit) buildQuery.push(Query.limit(limit));
+
+    const result = await databases.listDocuments(
+      config.databaseId!,
+      config.propertiesCollectionId!,
+      buildQuery
+    );
+
+    // Process images: convert file IDs to view URLs if needed
+    const processedDocuments = await Promise.all(
+      result.documents.map(async (doc) => {
+        if (doc.image && !doc.image.startsWith('http')) {
+          try {
+            const imageUrl = storage.getFileView(config.bucketId!, doc.image);
+            return { ...doc, image: imageUrl.toString() };
+          } catch (error) {
+            console.error('Error converting image ID to URL:', error);
+            return doc; // Fallback to original value
+          }
+        }
+        return doc;
+      })
+    );
+
+    return processedDocuments;
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// write function to get property by id
+export async function getPropertyById({ id }: { id: string }) {
+  try {
+    const result = await databases.getDocument(
+      config.databaseId!,
+      config.propertiesCollectionId!,
+      id
+    );
+
+    // Process image: convert file ID to view URL if needed
+    if (result && result.image && !result.image.startsWith('http')) {
+      try {
+        const imageUrl = storage.getFileView(config.bucketId!, result.image);
+        result.image = imageUrl.toString();
+      } catch (error) {
+        console.error('Error converting image ID to URL:', error);
+        // Fallback to original value
+      }
+    }
+
+    return result;
+  } catch (error) {
+    console.error(error);
+    return null;
   }
 }
