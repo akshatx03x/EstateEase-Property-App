@@ -1,7 +1,9 @@
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
+import { useEffect } from "react";
 import { Image, ImageSourcePropType, Text, View } from "react-native";
 
 import icons from "@/constants/icons";
+import { useGlobalContext } from "@/lib/global-provider";
 
 const TabIcon = ({
   focused,
@@ -32,6 +34,22 @@ const TabIcon = ({
 );
 
 const TabsLayout = () => {
+  const { loading, isLogged } = useGlobalContext();
+
+  useEffect(() => {
+    if (!loading && !isLogged) {
+      router.replace("/sign-in");
+    }
+  }, [loading, isLogged]);
+
+  if (loading) {
+    return null; // or a loading spinner
+  }
+
+  if (!isLogged) {
+    return null; // Prevent rendering tabs if not logged in
+  }
+
   return (
     <Tabs
       screenOptions={{

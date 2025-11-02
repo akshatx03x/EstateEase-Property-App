@@ -51,16 +51,16 @@ export const FeaturedCard = ({ item, onPress }: Props) => {
         resizeMode="cover"
       />
 
-      <View className="flex flex-row items-center bg-white/90 px-3 py-1.5 rounded-full absolute top-5 right-5">
+      <View className="flex flex-row items-center bg-white/90 px-3 py-1.5 rounded-full absolute top-5 mt-1 right-5">
         <Image source={icons.star} className="size-3.5" />
-        <Text className="text-xs font-rubik-bold text-primary-300 ml-1">
+        <Text className="text-xs font-rubik-bold text-white ml-0.5">
           {item.rating}
         </Text>
       </View>
 
       <View className="flex flex-col items-center absolute bottom-5 inset-x-5">
         <Text
-          className="text-xl font-rubik-extrabold text-white"
+          className="text-xl font-rubik-extrabold text-white bottom-5"
           numberOfLines={1}
         >
           {item.name}
@@ -69,11 +69,11 @@ export const FeaturedCard = ({ item, onPress }: Props) => {
           {item.address}
         </Text>
 
-        <View className="flex flex-row items-center justify-between w-full">
+        <View className="flex flex-row items-center mt-1  justify-between w-full">
           <Text className="text-xl font-rubik-extrabold text-white">
             ${item.price}
           </Text>
-          <Image source={icons.heart} className="size-5" />
+          <Image source={icons.heart} className="size-5 " />
         </View>
       </View>
     </TouchableOpacity>
@@ -86,9 +86,9 @@ export const Card = ({ item, onPress }: Props) => {
       className="flex-1 w-full mt-4 px-3 py-4 rounded-lg bg-white shadow-lg shadow-black-100/70 relative"
       onPress={onPress}
     >
-      <View className="flex flex-row items-center absolute px-2 top-5 right-5 bg-white/90 p-1 rounded-full z-50">
+      <View className="flex flex-row items-center absolute px-2 top-5 right-5 bg-white/90 p-1 rounded-full z-50 mt-5">
         <Image source={icons.star} className="size-2.5" />
-        <Text className="text-xs font-rubik-bold text-primary-300 ml-0.5">
+        <Text className="text-xs font-rubik-bold text-white ml-0.5">
           {item.rating}
         </Text>
       </View>

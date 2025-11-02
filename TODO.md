@@ -1,1 +1,3 @@
-- [x] Edit components/Cards.tsx to center the text in FeaturedCard by changing the View className from "flex flex-col items-start" to "flex flex-col items-center"
+- [x] Edit getCurrentUser function in lib/appwrite.ts to remove session check and handle exceptions directly
+- [x] Add authentication check to tabs layout to prevent access for non-logged-in users
+- [x] Add default user avatar URL to UI components when user avatar is not available

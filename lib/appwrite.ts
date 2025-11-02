@@ -90,16 +90,11 @@ export async function logout() {
 
 export async function getCurrentUser(params?: Record<string, string | number>) {
   try {
-    // Check if user has a current session to avoid scope errors for guests
-    await account.getSession('current');
-
     const result = await account.get();
     if (result.$id) {
-      const userAvatar = avatar.getInitials(result.name);
-
       return {
         ...result,
-        avatar: userAvatar.toString(),
+        avatar: defaultAvatar,
       };
     }
 
@@ -109,6 +104,8 @@ export async function getCurrentUser(params?: Record<string, string | number>) {
     return null;
   }
 }
+
+export const defaultAvatar = "https://static.vecteezy.com/system/resources/previews/013/360/247/non_2x/default-avatar-photo-icon-social-media-profile-sign-symbol-vector.jpg";
 
 export async function getLatestProperties() {
   try {
