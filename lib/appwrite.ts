@@ -24,6 +24,17 @@ export const config = {
   bucketId: process.env.EXPO_PUBLIC_APPWRITE_BUCKET_ID,
 };
 
+// Debug: Log config values (remove in production)
+console.log("Appwrite Config:", {
+  endpoint: config.endpoint,
+  projectId: config.projectId,
+  databaseId: config.databaseId,
+  propertiesCollectionId: config.propertiesCollectionId,
+  agentsCollectionId: config.agentsCollectionId,
+  reviewsCollectionId: config.reviewsCollectionId,
+  galleriesCollectionId: config.galleriesCollectionId,
+});
+
 export const client = new Client();
 client
   .setEndpoint(config.endpoint!)
@@ -77,8 +88,11 @@ export async function logout() {
   }
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser(params?: Record<string, string | number>) {
   try {
+    // Check if user has a current session to avoid scope errors for guests
+    await account.getSession('current');
+
     const result = await account.get();
     if (result.$id) {
       const userAvatar = avatar.getInitials(result.name);
@@ -101,28 +115,34 @@ export async function getLatestProperties() {
     const result = await databases.listDocuments(
       config.databaseId!,
       config.propertiesCollectionId!,
-      [Query.orderDesc("$createdAt"), Query.limit(5)]
+      [Query.orderAsc("$createdAt"), Query.limit(5)]
     );
 
-    // Process images: convert file IDs to view URLs if needed
-    const processedDocuments = await Promise.all(
-      result.documents.map(async (doc) => {
-        if (doc.image && !doc.image.startsWith('http')) {
+    // Populate agents for each property
+    const propertiesWithAgents = await Promise.all(
+      result.documents.map(async (property) => {
+        if (property.agent) {
           try {
-            const imageUrl = storage.getFileView(config.bucketId!, doc.image);
-            return { ...doc, image: imageUrl.toString() };
+            const agent = await databases.getDocument(
+              config.databaseId!,
+              config.agentsCollectionId!,
+              property.agent
+            );
+            property.agent = agent;
           } catch (error) {
-            console.error('Error converting image ID to URL:', error);
-            return doc; // Fallback to original value
+            console.error("Error fetching agent for property:", property.$id, error);
+            // Keep the agent ID if fetch fails
+            // property.agent remains as the ID string
           }
         }
-        return doc;
+        return property;
       })
     );
 
-    return processedDocuments;
+    console.log("getLatestProperties: Fetched documents:", propertiesWithAgents.length);
+    return propertiesWithAgents;
   } catch (error) {
-    console.error(error);
+    console.error("getLatestProperties error:", error);
     return [];
   }
 }
@@ -142,14 +162,8 @@ export async function getProperties({
     if (filter && filter !== "All")
       buildQuery.push(Query.equal("type", filter));
 
-    if (query)
-      buildQuery.push(
-        Query.or([
-          Query.search("name", query),
-          Query.search("address", query),
-          Query.search("type", query),
-        ])
-      );
+    // Note: Search functionality removed due to fulltext index requirements
+    // Only filtering by type is supported
 
     if (limit) buildQuery.push(Query.limit(limit));
 
@@ -159,25 +173,31 @@ export async function getProperties({
       buildQuery
     );
 
-    // Process images: convert file IDs to view URLs if needed
-    const processedDocuments = await Promise.all(
-      result.documents.map(async (doc) => {
-        if (doc.image && !doc.image.startsWith('http')) {
+    // Populate agents for each property
+    const propertiesWithAgents = await Promise.all(
+      result.documents.map(async (property) => {
+        if (property.agent) {
           try {
-            const imageUrl = storage.getFileView(config.bucketId!, doc.image);
-            return { ...doc, image: imageUrl.toString() };
+            const agent = await databases.getDocument(
+              config.databaseId!,
+              config.agentsCollectionId!,
+              property.agent
+            );
+            property.agent = agent;
           } catch (error) {
-            console.error('Error converting image ID to URL:', error);
-            return doc; // Fallback to original value
+            console.error("Error fetching agent for property:", property.$id, error);
+            // Keep the agent ID if fetch fails
+            // property.agent remains as the ID string
           }
         }
-        return doc;
+        return property;
       })
     );
 
-    return processedDocuments;
+    console.log("getProperties: Fetched documents:", propertiesWithAgents.length, "with params:", { filter, query, limit });
+    return propertiesWithAgents;
   } catch (error) {
-    console.error(error);
+    console.error("getProperties error:", error);
     return [];
   }
 }
@@ -191,20 +211,47 @@ export async function getPropertyById({ id }: { id: string }) {
       id
     );
 
-    // Process image: convert file ID to view URL if needed
-    if (result && result.image && !result.image.startsWith('http')) {
-      try {
-        const imageUrl = storage.getFileView(config.bucketId!, result.image);
-        result.image = imageUrl.toString();
-      } catch (error) {
-        console.error('Error converting image ID to URL:', error);
-        // Fallback to original value
-      }
+    // Populate agent
+    if (result.agent) {
+      const agent = await databases.getDocument(
+        config.databaseId!,
+        config.agentsCollectionId!,
+        result.agent
+      );
+      result.agent = agent;
+    }
+
+    // Populate reviews
+    if (result.reviews && result.reviews.length > 0) {
+      const reviews = await Promise.all(
+        result.reviews.map((reviewId: string) =>
+          databases.getDocument(
+            config.databaseId!,
+            config.reviewsCollectionId!,
+            reviewId
+          )
+        )
+      );
+      result.reviews = reviews;
+    }
+
+    // Populate gallery
+    if (result.gallery && result.gallery.length > 0) {
+      const galleries = await Promise.all(
+        result.gallery.map((galleryId: string) =>
+          databases.getDocument(
+            config.databaseId!,
+            config.galleriesCollectionId!,
+            galleryId
+          )
+        )
+      );
+      result.gallery = galleries;
     }
 
     return result;
   } catch (error) {
-    console.error(error);
+    console.error("getPropertyById error:", error);
     return null;
   }
 }

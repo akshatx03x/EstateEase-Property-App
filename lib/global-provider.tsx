@@ -1,6 +1,14 @@
-import React, { createContext, useContext, ReactNode } from "react";
+import React, { createContext, ReactNode, useContext, useMemo } from "react";
+
 import { getCurrentUser } from "./appwrite";
 import { useAppwrite } from "./useAppwrite";
+
+interface GlobalContextType {
+  isLogged: boolean;
+  user: User | null;
+  loading: boolean;
+  refetch: (newParams: Record<string, string | number>) => Promise<void>;
+}
 
 interface User {
   $id: string;
@@ -9,43 +17,45 @@ interface User {
   avatar: string;
 }
 
-interface GlobalContextType {
-  isLoggedIn: boolean;
-  user: User | null;
-  loading: boolean;
-  refetch: (newParams: Record<string, string | number>) => Promise<void>;
-}
-
 const GlobalContext = createContext<GlobalContextType | undefined>(undefined);
 
-export const GlobalProvider = ({ children }: { children: ReactNode }) => {
-  const { data: appwriteUser, loading, refetch } = useAppwrite({
+interface GlobalProviderProps {
+  children: ReactNode;
+}
+export const GlobalProvider = (({ children }: GlobalProviderProps) => {
+  const {
+    data: user,
+    loading,
+    refetch,
+  } = useAppwrite({
     fn: getCurrentUser,
   });
 
-  const user = appwriteUser
-    ? {
-        $id: appwriteUser.$id,
-        name: appwriteUser.name,
-        email: appwriteUser.email,
-        avatar: appwriteUser.avatar || "",
-      }
-    : null;
+  const isLogged = !!user;
 
-  const isLoggedIn = !!user;
-  console.log("Current user:", JSON.stringify(user, null, 2));
+  const contextValue = useMemo(
+    () => ({
+      isLogged,
+      user,
+      loading,
+      refetch,
+    }),
+    [isLogged, user, loading, refetch]
+  );
 
   return (
-    <GlobalContext.Provider value={{ isLoggedIn, user, loading, refetch }}>
+    <GlobalContext.Provider value={contextValue}>
       {children}
     </GlobalContext.Provider>
   );
-};
+});
 
 export const useGlobalContext = (): GlobalContextType => {
   const context = useContext(GlobalContext);
-  if (!context) {
+  if (!context)
     throw new Error("useGlobalContext must be used within a GlobalProvider");
-  }
+
   return context;
 };
+
+export default GlobalProvider;

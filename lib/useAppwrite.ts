@@ -1,5 +1,5 @@
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { useEffect, useState, useCallback, useRef } from "react";
 
 interface UseAppwriteOptions<T, P extends Record<string, string | number>> {
   fn: (params: P) => Promise<T>;
@@ -11,7 +11,7 @@ interface UseAppwriteReturn<T, P> {
   data: T | null;
   loading: boolean;
   error: string | null;
-  refetch: (newParams: P) => Promise<void>;
+  refetch: (newParams?: P) => Promise<void>;
 }
 
 export const useAppwrite = <T, P extends Record<string, string | number>>({
@@ -22,13 +22,6 @@ export const useAppwrite = <T, P extends Record<string, string | number>>({
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(!skip);
   const [error, setError] = useState<string | null>(null);
-  
-  // Use ref to store the latest fn without triggering re-renders
-  const fnRef = useRef(fn);
-  
-  useEffect(() => {
-    fnRef.current = fn;
-  }, [fn]);
 
   const fetchData = useCallback(
     async (fetchParams: P) => {
@@ -36,7 +29,7 @@ export const useAppwrite = <T, P extends Record<string, string | number>>({
       setError(null);
 
       try {
-        const result = await fnRef.current(fetchParams);
+        const result = await fn(fetchParams);
         setData(result);
       } catch (err: unknown) {
         const errorMessage =
@@ -47,20 +40,16 @@ export const useAppwrite = <T, P extends Record<string, string | number>>({
         setLoading(false);
       }
     },
-    [] // No dependencies - uses fnRef which doesn't trigger re-renders
+    [fn]
   );
 
   useEffect(() => {
     if (!skip) {
       fetchData(params);
     }
-  }, [skip]); // Only run on mount or when skip changes
+  }, []);
 
-  // Memoized refetch function that never changes reference
-  const refetch = useCallback(
-    async (newParams: P) => await fetchData(newParams),
-    [fetchData]
-  );
+  const refetch = useCallback(async (newParams?: P) => await fetchData(newParams || params), [fetchData, params]);
 
   return { data, loading, error, refetch };
 };

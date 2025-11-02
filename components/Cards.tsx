@@ -3,30 +3,52 @@ import images from "@/constants/images";
 import { Image, Text, TouchableOpacity, View } from "react-native";
 import { Models } from "react-native-appwrite";
 
-interface RealEstateItem extends Models.Document {
-  image?: string;
-  name?: string;
-  address?: string;
-  price?: number | string;
-  rating?: number | string;
+interface PropertyDocument extends Models.Document {
+  image: string;
+  rating: number;
+  name: string;
+  address: string;
+  price: number;
+  agent?: any;
+  reviews?: string[];
+  gallery?: string[];
+  type?: string;
+  description?: string;
+  geolocation?: string;
+  area?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  facilities?: string[];
 }
 
 interface Props {
-  item: RealEstateItem;
+  item: PropertyDocument;
   onPress?: () => void;
 }
 
 export const FeaturedCard = ({ item, onPress }: Props) => {
+  console.log('FeaturedCard rendering:', item.name, item.image);
+  
   return (
     <TouchableOpacity
       onPress={onPress}
       className="flex flex-col items-start w-60 h-80 relative"
+      style={{ width: 240, height: 320 }} // Explicit dimensions as fallback
     >
-      <Image source={{ uri: item.image }} className="size-full rounded-2xl" />
+      <Image 
+        source={{ uri: item.image }} 
+        className="size-full rounded-2xl"
+        style={{ width: '100%', height: '100%', borderRadius: 16 }}
+        resizeMode="cover"
+        onError={(e) => console.log('Image load error:', e.nativeEvent.error)}
+        onLoad={() => console.log('Image loaded:', item.name)}
+      />
 
       <Image
         source={images.cardGradient}
         className="size-full rounded-2xl absolute bottom-0"
+        style={{ width: '100%', height: '100%', borderRadius: 16 }}
+        resizeMode="cover"
       />
 
       <View className="flex flex-row items-center bg-white/90 px-3 py-1.5 rounded-full absolute top-5 right-5">
@@ -36,7 +58,7 @@ export const FeaturedCard = ({ item, onPress }: Props) => {
         </Text>
       </View>
 
-      <View className="flex flex-col items-start absolute bottom-5 inset-x-5">
+      <View className="flex flex-col items-center absolute bottom-5 inset-x-5">
         <Text
           className="text-xl font-rubik-extrabold text-white"
           numberOfLines={1}
@@ -71,7 +93,12 @@ export const Card = ({ item, onPress }: Props) => {
         </Text>
       </View>
 
-      <Image source={{ uri: item.image }} className="w-full h-40 rounded-lg" />
+      <Image 
+        source={{ uri: item.image }} 
+        className="w-full h-40 rounded-lg"
+        style={{ width: '100%', height: 160, borderRadius: 8 }}
+        resizeMode="cover"
+      />
 
       <View className="flex flex-col mt-2">
         <Text className="text-base font-rubik-bold text-black-300">
